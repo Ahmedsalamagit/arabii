@@ -470,22 +470,19 @@
   async function renderWords() {
     await getCourse();
     const rows = [];
-    for (const l of course.order) {
-      if (!S.done[l.id]) continue;
-      const L = await getLesson(l.id);
-      (L.words || []).forEach(w => rows.push({ ...w, lesson: indexOf(l.id) + 1 }));
-    }
-    app.innerHTML = `<h1>Your words</h1>
-      <p class="muted">Every word from the lessons you've passed (${rows.length}).</p>
+    const all = await Promise.all(course.order.map(l => getLesson(l.id).then(L => [l, L]).catch(() => [l, null])));
+    for (const [l, L] of all) (L?.words || []).forEach(w => rows.push({ ...w, lesson: indexOf(l.id) + 1, id: l.id, ok: !!S.done[l.id] }));
+    app.innerHTML = `<h1>Words</h1>
+      <p class="muted">Every word in the course (${rows.length}). ✓ marks lessons you've passed; their words are in your review deck.</p>
       <input class="search" id="q" placeholder="Search Arabic, transliteration or English…" aria-label="Search words">
       ${rows.length ? `<div class="table-wrap"><table class="wordlist"><thead><tr><th>Arabic</th><th>Say it</th><th>Meaning</th><th>Lesson</th></tr></thead>
-      <tbody id="tb"></tbody></table></div>` : '<p>Pass your first lesson to start your word list.</p>'}`;
+      <tbody id="tb"></tbody></table></div>` : ''}`;
     const strip = s => s.replace(/[ً-ْٰـ]/g, '').toLowerCase();
     const draw = q => {
       const tb = document.getElementById('tb'); if (!tb) return;
       const f = strip(q || '');
       tb.innerHTML = rows.filter(r => !f || strip(r.ar).includes(f) || strip(r.tr).includes(f) || r.en.toLowerCase().includes(f))
-        .map(r => `<tr><td class="ar" lang="ar">${esc(r.ar)} ${speakBtn(r.ar)}</td><td><em>${esc(r.tr)}</em></td><td>${esc(r.en)}</td><td class="muted">${r.lesson}</td></tr>`).join('');
+        .map(r => `<tr><td class="ar" lang="ar">${esc(r.ar)} ${speakBtn(r.ar)}</td><td><em>${esc(r.tr)}</em></td><td>${esc(r.en)}</td><td class="muted"><a href="#/lesson/${r.id}">${r.lesson}</a>${r.ok ? ' ✓' : ''}</td></tr>`).join('');
     };
     document.getElementById('q').addEventListener('input', e => draw(e.target.value));
     draw('');
